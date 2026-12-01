@@ -17,3 +17,11 @@
 ## 双场景转场
 
 同时绘制离开和抵达的房间（含角色）。相邻卷屏让两间房沿行进方向首尾相接，参考[初代塞尔达的区域卷屏](https://www.zeldadungeon.net/wiki/Screen_Scroll)。画面熔落把旧画面切成窄列，向下滑出并露出新房间，参考 [DOOM screen melt](https://github.com/id-Software/DOOM/blob/master/linuxdoom-1.10/f_wipe.c)。交错抽页则把旧画面分成横条，相邻横条向相反方向移出。
+
+## 像素、传送环与房门
+
+| 编号 | 效果 | 参考 |
+|---|---|---|
+| 13 | 像素失焦：像素块逐渐变粗，在最粗时混合两幅画面，再恢复细节。 | [《超级马力欧世界》的马赛克](https://retrocomputing.stackexchange.com/questions/23835/how-did-the-snes-do-the-pixelate-transition-effect) |
+| 14 | 金环跃迁：金色圆环向外扩大，环内显示目的地。 | [《索尼克狂欢》的特殊关卡入口](https://strategywiki.org/wiki/Sonic_Mania/Special_Stages)。扩圈动画为本项目设计。 |
+| 15 | 推门入景：离场画面作为门板，绕一侧铰链转入纵深，露出下一间房。 | [初代《生化危机》的开门过场](https://residentevil.fandom.com/wiki/Loading_screens_(RE1))。 |
