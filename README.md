@@ -25,3 +25,11 @@
 | 13 | 像素失焦：像素块逐渐变粗，在最粗时混合两幅画面，再恢复细节。 | [《超级马力欧世界》的马赛克](https://retrocomputing.stackexchange.com/questions/23835/how-did-the-snes-do-the-pixelate-transition-effect) |
 | 14 | 金环跃迁：金色圆环向外扩大，环内显示目的地。 | [《索尼克狂欢》的特殊关卡入口](https://strategywiki.org/wiki/Sonic_Mania/Special_Stages)。扩圈动画为本项目设计。 |
 | 15 | 推门入景：离场画面作为门板，绕一侧铰链转入纵深，露出下一间房。 | [初代《生化危机》的开门过场](https://residentevil.fandom.com/wiki/Loading_screens_(RE1))。 |
+
+## 遇敌、登台与扫描
+
+| 编号 | 效果 | 游戏参考 |
+|---|---|---|
+| 16 | 遇敌涡旋。画面中心旋紧并放大，混入新场景后松开。 | [《最终幻想 VII》的战斗涡旋](https://www.squall-leonhart.net/ff-wiki/FF7/Technical/Swirl.html) |
+| 17 | 剧场绒幕。带褶皱的红幕从两侧合拢，幕边相接后拉开。 | 取材于[《纸片马力欧 RPG》的战斗舞台](https://www.mariowiki.com/Stage_%28Paper_Mario%3A_The_Thousand-Year_Door%29)，布料运动为本项目设计。 |
+| 18 | 面罩扫描。青色扫描带从上向下扫过，扫过的区域显示新房间。 | 从[《密特罗德 Prime》的扫描面罩](https://wiki.metroidprime.run/wiki/Scan_Visor)延伸出的换景设计。 |
