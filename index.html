@@ -40,7 +40,7 @@ function landscape(id) {
   const post=id?51:275;rect(post,127,3,21,'#453842');rect(post-4,126,14,5,'#b18a73');
   return canvas;
 }
-const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕','螺旋棋盘','熔落','颗粒溶解'];
+const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕','螺旋棋盘','熔落','颗粒溶解','相邻卷屏','画面熔落','交错抽页'];
 let selected = 1, active = 1, focus = 50;
 for (const [i,name] of effects.entries()) {
   const button = document.createElement('button');
@@ -137,11 +137,62 @@ function paintWipe(p) {
     }
   }
 }
-function start(dir){if(elapsed===null){elapsed=0;direction=dir;active=selected;focus=playerX}}
+function drawActor(rect,position,step) {
+  const x=Math.round(position);
+  function box(dx,y,w,h,color){rect(x+dx,y,w,h,color)}
+  box(-3,139,6,6,0x264354);box(-3-step,145,2,3,0x192130);box(1+step,145,2,3,0x192130);
+  box(-2,134,5,5,0xf2bd95);box(-3,133,6,3,0xb1444e);box(-5,136,4,4,0xc34d54);
+  box(-4,140,5,2,0xf5a474);box(-5,141,2,3,0x89634f);
+}
+let frames, composite, overlay;
+function snapshot(canvas,id,x) {
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(backdrop.scene.textures.get('ridge'+id).getSourceImage(),0,0);
+  drawActor((px,y,w,h,color)=>{
+    ctx.fillStyle='#'+color.toString(16).padStart(6,'0');
+    ctx.fillRect(px,y,w,h);
+  },x,0);
+}
+function start(dir){
+  if(elapsed!==null)return;
+  elapsed=0;direction=dir;active=selected;focus=playerX;
+  overlay.setVisible(active>=9);
+  if(active>=9){
+    snapshot(frames[0],room,playerX);
+    snapshot(frames[1],1-room,dir>0?12:308);
+    compose(0);
+  }
+}
+function compose(p){
+  const ctx=composite.context, [old,next]=frames;
+  ctx.drawImage(next,0,0);
+  if(active===9){
+    const offset=Math.round(W*p*p*(3-2*p))*direction;
+    ctx.drawImage(old,-offset,0);
+    ctx.drawImage(next,direction*W-offset,0);
+  }else if(active===10){
+    for(let x=0;x<W;x+=4){
+      const delay=.13+.10*Math.sin(x*.052)+.03*Math.cos(x*.31);
+      const t=Math.max(0,(p-delay)/(1-delay));
+      const y=Math.round(H*t*(.45+.55*t));
+      ctx.drawImage(old,x,0,4,H,x,y,4,H);
+    }
+  }else{
+    for(let y=0;y<H;y+=12){
+      const sign=(Math.floor(y/12)%2===0?1:-1)*direction;
+      const offset=sign*Math.round(W*p*p*(3-2*p));
+      ctx.drawImage(old,0,y,W,12,offset,y,W,12);
+    }
+  }
+  composite.refresh();
+}
 function create(){
   for(let i=0;i<2;i++) this.textures.addCanvas('ridge'+i,landscape(i));
   backdrop=this.add.image(0,0,'ridge0').setOrigin(0);
   actor=this.add.graphics();curtain=this.add.graphics();
+  frames=[0,1].map(()=>Object.assign(document.createElement('canvas'),{width:W,height:H}));
+  composite=this.textures.createCanvas('room-composite',W,H);
+  overlay=this.add.image(0,0,'room-composite').setOrigin(0).setVisible(false);
   keys=this.input.keyboard.createCursorKeys();
   this.input.keyboard.on('keydown-SPACE',e=>{if(!e.repeat)start(1)});
   document.querySelector('#go').onclick=()=>start(1);
@@ -166,16 +217,12 @@ function update(time,dt){
       document.querySelector('#place').textContent=room?'月下雪脊':'暮色山口';
     }
     const p=Math.min(elapsed/400,1);
-    paintWipe(p);
-    if(p===1)elapsed=null;
+    if(active>=9) compose(p); else paintWipe(p);
+    if(p===1){elapsed=null;overlay.setVisible(false)}
   }
-  const x=Math.round(playerX),walk=elapsed===null&&(keys.left.isDown||keys.right.isDown);
-  const step=walk?Math.floor(time/110)%2:0;
   actor.clear();
-  function box(dx,y,w,h,color){actor.fillStyle(color).fillRect(x+dx,y,w,h)}
-  box(-3,139,6,6,0x264354);box(-3-step,145,2,3,0x192130);box(1+step,145,2,3,0x192130);
-  box(-2,134,5,5,0xf2bd95);box(-3,133,6,3,0xb1444e);box(-5,136,4,4,0xc34d54);
-  box(-4,140,5,2,0xf5a474);box(-5,141,2,3,0x89634f);
+  const walk=elapsed===null && (keys.left.isDown||keys.right.isDown);
+  drawActor((x,y,w,h,color)=>actor.fillStyle(color).fillRect(x,y,w,h),playerX,walk?Math.floor(time/110)%2:0);
 }
 new Phaser.Game({type:Phaser.CANVAS,width:W,height:H,parent:'stage',pixelArt:true,audio:{noAudio:true},scene:{create,update}});
 </script></html>
