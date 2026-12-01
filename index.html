@@ -40,7 +40,7 @@ function landscape(id) {
   const post=id?51:275;rect(post,127,3,21,'#453842');rect(post-4,126,14,5,'#b18a73');
   return canvas;
 }
-const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕','螺旋棋盘','熔落','颗粒溶解','相邻卷屏','画面熔落','交错抽页','像素失焦','金环跃迁','推门入景'];
+const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕','螺旋棋盘','熔落','颗粒溶解','相邻卷屏','画面熔落','交错抽页','像素失焦','金环跃迁','推门入景','遇敌涡旋','剧场绒幕','面罩扫描'];
 let selected = 1, active = 1, focus = 50;
 for (const [i,name] of effects.entries()) {
   const button = document.createElement('button');
@@ -201,6 +201,7 @@ function composePixels(p){
   const cx=(direction>0?.62:.38)*W, cy=.52*H;
   const radius=mix*(Math.hypot(Math.max(cx,W-cx),Math.max(cy,H-cy))+10);
   const angle=mix*Math.PI/2, span=Math.cos(angle), depth=.32*Math.sin(angle);
+  const pulse=Math.sin(Math.PI*p);
   for(let y=0;y<H;y++) for(let x=0;x<W;x++){
     const out=4*(y*W+x);
     let source=0, sx=x, sy=y, light=1, blend=0, gold=0;
@@ -211,6 +212,39 @@ function composePixels(p){
       const distance=Math.hypot(x-cx,y-cy);
       if(distance<radius)source=1;
       gold=Math.max(0,1-Math.abs(distance-radius)/Math.min(7,1+radius*.18));
+    }else if(active===15){
+      const dx=x-W/2, dy=y-H/2;
+      const weight=Math.max(0,1-Math.hypot(dx,dy)/Math.hypot(W/2,H/2));
+      const twist=direction*3.8*pulse*weight*weight;
+      const scale=1-.36*pulse;
+      sx=Math.min(W-1,Math.max(0,Math.round(W/2+scale*(dx*Math.cos(twist)-dy*Math.sin(twist)))));
+      sy=Math.min(H-1,Math.max(0,Math.round(H/2+scale*(dx*Math.sin(twist)+dy*Math.cos(twist)))));
+      blend=fade;
+    }else if(active===16){
+      source=p>=.5?1:0;
+      const edge=(W/2+12)*pulse*pulse-10*(y/H)**2;
+      const u=Math.min(x,W-1-x);
+      if(u<edge){
+        const fold=.5+.5*Math.cos(2*Math.PI*(edge-u)/18);
+        const seam=edge-u<2;
+        pixels.data[out]=seam?205:74+77*fold;
+        pixels.data[out+1]=seam?145:14+22*fold;
+        pixels.data[out+2]=seam?66:32+25*fold;
+        pixels.data[out+3]=255;
+        continue;
+      }
+    }else if(active===17){
+      const dist=mix*(H+28)-14-y;
+      source=dist>=0?1:0;
+      if(Math.abs(dist)<12){
+        const i=4*(y*W+x), data=samples[source];
+        const luminance=(data[i]*.30+data[i+1]*.59+data[i+2]*.11);
+        const glow=1-Math.abs(dist)/12, stripe=y%3===0?.55:1;
+        const tint=[.20*luminance,120+.45*luminance,135+.4*luminance];
+        for(let c=0;c<3;c++)pixels.data[out+c]=data[i+c]*(1-glow)+tint[c]*stripe*glow;
+        pixels.data[out+3]=255;
+        continue;
+      }
     }else{
       const u=(direction>0?x:W-1-x)/W;
       const denom=span-depth*u;
