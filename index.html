@@ -1,0 +1,152 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雪线 · Phaser 转场</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#10151c;color:#e7e2d9;font:16px system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(960px,94vw)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font:600 26px serif;letter-spacing:.15em}small{color:#acb9bd}canvas{width:100%!important;height:auto!important;display:block;image-rendering:pixelated}footer{margin:16px 0}button{background:#eac699;color:#20252b;border:0;padding:10px 18px;cursor:pointer;font:inherit}button+button{background:#293740;color:#e5ece9}nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}nav button{background:#28343e;color:#d3dfe2;padding:7px 12px}nav button[aria-pressed=true]{background:#eac699;color:#20252b}</style>
+<main><header><h1>雪线</h1><small id="place">暮色山口</small></header><nav aria-label="转场效果"></nav><div id="stage"></div><footer><div><button id="go">播放转场 →</button> <button id="slow" aria-pressed="false">慢放 ×0.25</button></div><small>← → 行走　·　空格切换</small></footer></main>
+<script src="vendor/phaser.min.js"></script><script>
+const W = 320, H = 180, tilt = 48;
+let room = 0, elapsed = null, direction = 1, slow = false, playerX = 50;
+let actor, curtain, keys, backdrop;
+function landscape(id) {
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const c = canvas.getContext('2d');
+  function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+  function poly(points,col){
+    c.fillStyle=col;c.beginPath();
+    points.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));
+    c.closePath();c.fill();
+  }
+  const sky=id?['#202741','#303d5b','#455872','#72899b']:['#996e81','#cd8690','#e7a58f','#f5c599'];
+  for(let i=0;i<4;i++)rect(0,i*27,W,34,sky[i]);
+  const sunX=id?230:68;
+  for(let y=-12;y<=12;y++){
+    const dx=Math.floor(Math.sqrt(144-y*y));rect(sunX-dx,35+y,2*dx+1,1,id?'#e6ece0':'#ffe2a7');
+  }
+  if(id)for(let i=0;i<41;i++)rect((i*83)%320,(i*i*7)%64,1,1,'#d4dacf');
+  function peak(x,y,size,lit,shadow,snow){
+    poly([[x-size,y+size],[x,y],[x+size,y+size]],lit);
+    poly([[x,y],[x+size,y+size],[x+8,y+size*.56],[x-4,y+size*.32]],shadow);
+    poly([[x-size*.28,y+size*.28],[x,y],[x+size*.22,y+size*.22],[x+3,y+8],[x-3,y+13],[x-5,y+10]],snow);
+  }
+  for(const [x,y,s] of [[20,68,104],[105,40,131],[192,63,112],[282,32,140]])
+    peak(id?320-x:x,y,s,id?'#536882':'#ab8493',id?'#394960':'#836b84',id?'#afc4cc':'#f4cbb9');
+  for(const [x,y,s] of [[-12,86,92],[79,90,74],[205,78,106],[324,94,95]])
+    peak(id?320-x:x,y,s,id?'#334d60':'#746477',id?'#293a50':'#554e67',id?'#92aab4':'#c0a4ab');
+  for(let i=0;i<54;i++){
+    const x=(i*53)%331-5,h=8+(i*11)%24;
+    poly([[x,148-h],[x+6,148],[x-6,148]],id?'#203844':'#454959');
+  }
+  rect(0,148,320,32,'#29333c');rect(0,148,320,3,id?'#b4cbd1':'#eed4bf');
+  for(let i=0;i<100;i++)rect(i*71%320,153+i*13%25,2+i%6,1,'#434953');
+  const post=id?51:275;rect(post,127,3,21,'#453842');rect(post-4,126,14,5,'#b18a73');
+  return canvas;
+}
+const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕'];
+let selected = 1, active = 1, focus = 50;
+for (const [i,name] of effects.entries()) {
+  const button = document.createElement('button');
+  button.textContent = name;
+  button.setAttribute('aria-pressed', i === selected);
+  button.onclick = () => {
+    selected = i;
+    document.querySelectorAll('nav button').forEach((b,n) => b.setAttribute('aria-pressed', n === i));
+    elapsed = null;
+    start(1);
+  };
+  document.querySelector('nav').append(button);
+}
+function paintWipe(p) {
+  const closing = p <= .5;
+  const cover = closing ? p*2 : (1-p)*2;
+  const ink = 0x10151c;
+  curtain.fillStyle(ink);
+  if (cover >= 1) { curtain.fillRect(0,0,W,H); return; }
+  if (cover <= 0) return;
+  const clamp = n => Math.min(1,Math.max(0,n));
+  const mirror = x => direction > 0 ? x : W-x;
+  function band(y,h,edge) {
+    const x = Math.round(clamp(edge)*W);
+    const left = closing ? 0 : x, right = closing ? x : W;
+    curtain.fillRect(Math.min(mirror(left),mirror(right)),y,right-left,h);
+  }
+  if (active === 1) {
+    // Draw the two opaque spans outside each scanline of the circular aperture.
+    const cx = closing ? focus : playerX, cy = 140;
+    const radius = (1-cover)*Math.hypot(Math.max(cx,W-cx),cy);
+    for(let y=0;y<H;y++){
+      const chord = radius*radius-(y-cy)**2;
+      if(chord<=0){curtain.fillRect(0,y,W,1);continue;}
+      const half=Math.sqrt(chord);
+      const left=Math.max(0,Math.floor(cx-half)), right=Math.min(W,Math.ceil(cx+half));
+      curtain.fillRect(0,y,left,1);curtain.fillRect(right,y,W-right,1);
+    }
+  } else if (active === 2) {
+    for(let x=0;x<W;x++){
+      const ridge = Math.abs(((x+9)%96)-48)*.75 + Math.abs((x%31)-15)*.36;
+      const y = Math.round(H+ridge-(H+43)*(closing?cover:1-cover));
+      if(closing) curtain.fillRect(x,y,1,H+43);
+      else curtain.fillRect(x,0,1,Math.max(0,y));
+    }
+  } else if (active === 3) {
+    for(let y=0;y<H;y+=3){
+      const delay=((y*37)%89)/89*.34;
+      band(y,3,((closing?cover:1-cover)-delay)/(1-.34));
+    }
+  } else if (active === 4) {
+    const tile=24;
+    for(let y=0;y<H+tile;y+=tile)for(let x=0;x<W+tile;x+=tile){
+      const delay=(closing?mirror(x):W-mirror(x))/W*.35;
+      const r=tile*clamp((cover-delay)/.65);
+      curtain.beginPath().moveTo(x,y-r).lineTo(x+r,y).lineTo(x,y+r).lineTo(x-r,y).closePath().fillPath();
+    }
+  } else if(active === 5) {
+    const h=Math.ceil(H/2*cover);
+    curtain.fillRect(0,0,W,h);curtain.fillRect(0,H-h,W,h);
+  } else {
+    for(let y=0;y<H;y++){
+      const edge=((closing?cover:1-cover)*(W+tilt)-tilt+tilt*y/H)/W;
+      band(y,1,edge);
+    }
+  }
+}
+function start(dir){if(elapsed===null){elapsed=0;direction=dir;active=selected;focus=playerX}}
+function create(){
+  for(let i=0;i<2;i++) this.textures.addCanvas('ridge'+i,landscape(i));
+  backdrop=this.add.image(0,0,'ridge0').setOrigin(0);
+  actor=this.add.graphics();curtain=this.add.graphics();
+  keys=this.input.keyboard.createCursorKeys();
+  this.input.keyboard.on('keydown-SPACE',e=>{if(!e.repeat)start(1)});
+  document.querySelector('#go').onclick=()=>start(1);
+  document.querySelector('#slow').onclick=e=>{
+    slow=!slow;e.target.setAttribute('aria-pressed',slow);
+    e.target.textContent=slow?'恢复原速 ×1':'慢放 ×0.25';
+  };
+  this.time.delayedCall(950,()=>{if(!room && elapsed===null)start(1)});
+}
+function update(time,dt){
+  if(elapsed===null){
+    playerX+=((keys.right.isDown?1:0)-(keys.left.isDown?1:0))*dt*.085;
+    if(playerX>=315 || playerX<=4)start(playerX>=315?1:-1);
+  }
+  curtain.clear();
+  if(elapsed!==null){
+    const prev=elapsed;
+    elapsed+=Math.min(dt,50)*(slow?.25:1);
+    if(prev<200 && elapsed>=200){
+      elapsed=200;room=1-room;playerX=direction>0?12:308;
+      backdrop.setTexture('ridge'+room);
+      document.querySelector('#place').textContent=room?'月下雪脊':'暮色山口';
+    }
+    const p=Math.min(elapsed/400,1);
+    paintWipe(p);
+    if(p===1)elapsed=null;
+  }
+  const x=Math.round(playerX),walk=elapsed===null&&(keys.left.isDown||keys.right.isDown);
+  const step=walk?Math.floor(time/110)%2:0;
+  actor.clear();
+  function box(dx,y,w,h,color){actor.fillStyle(color).fillRect(x+dx,y,w,h)}
+  box(-3,139,6,6,0x264354);box(-3-step,145,2,3,0x192130);box(1+step,145,2,3,0x192130);
+  box(-2,134,5,5,0xf2bd95);box(-3,133,6,3,0xb1444e);box(-5,136,4,4,0xc34d54);
+  box(-4,140,5,2,0xf5a474);box(-5,141,2,3,0x89634f);
+}
+new Phaser.Game({type:Phaser.CANVAS,width:W,height:H,parent:'stage',pixelArt:true,audio:{noAudio:true},scene:{create,update}});
+</script></html>
