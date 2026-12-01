@@ -1,7 +1,7 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>雪线 · Phaser 转场</title>
-<style>*{box-sizing:border-box}body{margin:0;background:#10151c;color:#e7e2d9;font:16px system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(960px,94vw)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font:600 26px serif;letter-spacing:.15em}small{color:#acb9bd}canvas{width:100%!important;height:auto!important;display:block;image-rendering:pixelated}footer{margin:16px 0}button{background:#eac699;color:#20252b;border:0;padding:10px 18px;cursor:pointer;font:inherit}button+button{background:#293740;color:#e5ece9}nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}nav button{background:#28343e;color:#d3dfe2;padding:7px 12px}nav button[aria-pressed=true]{background:#eac699;color:#20252b}</style>
+<style>*{box-sizing:border-box}body{margin:0;background:#10151c;color:#e7e2d9;font:16px system-ui;min-height:100vh;display:grid;place-items:center}main{width:min(960px,94vw)}header,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}h1{font:600 26px serif;letter-spacing:.15em}small{color:#acb9bd}canvas{width:100%!important;height:auto!important;display:block;image-rendering:pixelated}footer{margin:16px 0}button{background:#eac699;color:#20252b;border:0;padding:10px 18px;cursor:pointer;font:inherit}button+button{background:#293740;color:#e5ece9}nav{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}nav button{background:#28343e;color:#d3dfe2;padding:7px 12px}nav button[aria-pressed=true]{background:#eac699;color:#20252b}nav select,nav button{font:inherit;background:#28343e;color:#e7e2d9;border:1px solid #546371;padding:7px 10px}nav select{min-width:min(14em,65vw)}</style>
 <main><header><h1>雪线</h1><small id="place">暮色山口</small></header><nav aria-label="转场效果"></nav><div id="stage"></div><footer><div><button id="go">播放转场 →</button> <button id="slow" aria-pressed="false">慢放 ×0.25</button></div><small>← → 行走　·　空格切换</small></footer></main>
-<script src="vendor/phaser.min.js"></script><script>
+<script src="catalog.js"></script><script src="vendor/phaser.min.js"></script><script>
 const W = 320, H = 180, tilt = 48;
 let room = 0, elapsed = null, direction = 1, slow = false, playerX = 50;
 let actor, curtain, keys, backdrop;
@@ -42,18 +42,29 @@ function landscape(id) {
 }
 const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕','螺旋棋盘','熔落','颗粒溶解','相邻卷屏','画面熔落','交错抽页','像素失焦','金环跃迁','推门入景','遇敌涡旋','剧场绒幕','面罩扫描'];
 let selected = 1, active = 1, focus = 50;
-for (const [i,name] of effects.entries()) {
-  const button = document.createElement('button');
-  button.textContent = name;
-  button.setAttribute('aria-pressed', i === selected);
-  button.onclick = () => {
-    selected = i;
-    document.querySelectorAll('nav button').forEach((b,n) => b.setAttribute('aria-pressed', n === i));
-    elapsed = null;
-    start(1);
-  };
-  document.querySelector('nav').append(button);
+effects.push(...ExtraWipes.entries.map(entry=>entry.name));
+const nav=document.querySelector('nav');
+const picker=document.createElement('select');
+picker.setAttribute('aria-label','按编号或名称选择转场');
+let group;
+effects.forEach((name,index)=>{
+  const title=index<18?'初始合集':ExtraWipes.entries[index-18].group;
+  if(!group || group.label!==title){
+    group=document.createElement('optgroup');group.label=title;picker.append(group);
+  }
+  group.append(new Option(String(index+1).padStart(2,'0')+' · '+name,index));
+});
+function choose(index){
+  selected=(index+effects.length)%effects.length;
+  picker.value=String(selected);elapsed=null;start(1);
 }
+picker.value=String(selected);
+picker.onchange=()=>choose(Number(picker.value));
+function navButton(label,delta){
+  const btn=document.createElement('button');btn.textContent=label;
+  btn.onclick=()=>choose(selected+delta);return btn;
+}
+nav.append(navButton('上一种',-1),picker,navButton('下一种',1));
 function paintWipe(p) {
   const closing = p <= .5;
   const cover = closing ? p*2 : (1-p)*2;
@@ -190,7 +201,8 @@ function compose(p){
   }else if(p===0 || p===1){
     ctx.drawImage(p===0?old:next,0,0);
   }else{
-    composePixels(p);
+    if(active>=18) ExtraWipes.render(active+1,p,direction,samples,pixels,W,H);
+    else composePixels(p);
     ctx.putImageData(pixels,0,0);
   }
   composite.refresh();
