@@ -40,7 +40,7 @@ function landscape(id) {
   const post=id?51:275;rect(post,127,3,21,'#453842');rect(post-4,126,14,5,'#b18a73');
   return canvas;
 }
-const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕'];
+const effects = ['斜切','聚焦','山脊','风雪','菱格','合幕','螺旋棋盘','熔落','颗粒溶解'];
 let selected = 1, active = 1, focus = 50;
 for (const [i,name] of effects.entries()) {
   const button = document.createElement('button');
@@ -57,6 +57,7 @@ for (const [i,name] of effects.entries()) {
 function paintWipe(p) {
   const closing = p <= .5;
   const cover = closing ? p*2 : (1-p)*2;
+  const travel = closing ? cover : 1-cover;
   const ink = 0x10151c;
   curtain.fillStyle(ink);
   if (cover >= 1) { curtain.fillRect(0,0,W,H); return; }
@@ -101,6 +102,34 @@ function paintWipe(p) {
   } else if(active === 5) {
     const h=Math.ceil(H/2*cover);
     curtain.fillRect(0,0,W,h);curtain.fillRect(0,H-h,W,h);
+  } else if (active === 6) {
+    const tile = 16, cols = Math.ceil(W/tile), rows = Math.ceil(H/tile);
+    let rank = 0;
+    function cell(x,y) {
+      const order = closing ? rank : cols*rows-1-rank;
+      if (order < cover*cols*rows) curtain.fillRect(x*tile,y*tile,tile,tile);
+      rank++;
+    }
+    for (let ring=0; ring*2<Math.min(cols,rows); ring++) {
+      const right=cols-1-ring, bottom=rows-1-ring;
+      for(let x=ring;x<=right;x++) cell(x,ring);
+      for(let y=ring+1;y<=bottom;y++) cell(right,y);
+      if(bottom>ring) for(let x=right-1;x>=ring;x--) cell(x,bottom);
+      if(right>ring) for(let y=bottom-1;y>ring;y--) cell(ring,y);
+    }
+  } else if (active === 7) {
+    for(let x=0;x<W;x+=4) {
+      const delay=.18+.09*Math.sin(x*.052)+.06*Math.sin(x*.13)+.03*Math.cos(x*.31);
+      const t=clamp((travel-delay)/(1-delay));
+      const edge=Math.round(H*t*(.45+.55*t));
+      curtain.fillRect(x,closing?0:edge,4,closing?edge:H-edge);
+    }
+  } else if (active === 8) {
+    let seed=137;
+    for(let y=0;y<H;y+=4) for(let x=0;x<W;x+=4) {
+      seed=(seed*16807)%2147483647;
+      if(seed/2147483647 < cover) curtain.fillRect(x,y,4,4);
+    }
   } else {
     for(let y=0;y<H;y++){
       const edge=((closing?cover:1-cover)*(W+tilt)-tilt+tilt*y/H)/W;
